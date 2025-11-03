@@ -300,6 +300,153 @@ bool DoubleToStringConverter::ToExponential(
 }
 
 
+bool DoubleToStringConverter::ToEngineering(
+    double value,
+    int requested_digits,
+    StringBuilder* result_builder) const {
+  if (Double(value).IsSpecial()) {
+    return HandleSpecialValues(value, result_builder);
+  }
+
+  if (requested_digits < -1) return false;
+  if (requested_digits > kMaxExponentialDigits) return false;
+
+  int decimal_point;
+  bool sign;
+  // Add space for up to two digits before the decimal point and the '\0' character.
+  const int kDecimalRepCapacity = kMaxExponentialDigits + 3;
+  DOUBLE_CONVERSION_ASSERT(kDecimalRepCapacity > kBase10MaximalLength);
+  char decimal_rep[kDecimalRepCapacity];
+#ifndef NDEBUG
+  // Problem: there is an assert in StringBuilder::AddSubstring() that
+  // will pass this buffer to strlen(), and this buffer is not generally
+  // null-terminated.
+  memset(decimal_rep, 0, sizeof(decimal_rep));
+#endif
+  int decimal_rep_length;
+
+  if (requested_digits == -1) {
+    DoubleToAscii(value, SHORTEST, 0,
+                  decimal_rep, kDecimalRepCapacity,
+                  &sign, &decimal_rep_length, &decimal_point);
+  } else {
+    DoubleToAscii(value, PRECISION, requested_digits + 2,
+                  decimal_rep, kDecimalRepCapacity,
+                  &sign, &decimal_rep_length, &decimal_point);
+    DOUBLE_CONVERSION_ASSERT(decimal_rep_length <= requested_digits + 2);
+
+    for (int i = decimal_rep_length; i < requested_digits + 2; ++i) {
+      decimal_rep[i] = '0';
+    }
+    decimal_rep_length = requested_digits + 2;
+  }
+
+  bool unique_zero = ((flags_ & UNIQUE_ZERO) != 0);
+  if (sign && (value != 0.0 || !unique_zero)) {
+    result_builder->AddCharacter('-');
+  }
+
+  // Adjust the exponent to be a multiple of 3
+  int exponent = decimal_point - 1;
+  int exponent_mod = exponent % 3;
+  int adjusted_exponent;
+  int digits_before_point;
+
+  if (exponent_mod == 0) {
+    adjusted_exponent = exponent;
+    digits_before_point = 1;
+  } else if (exponent_mod == 1) {
+    adjusted_exponent = exponent - 1;
+    digits_before_point = 2;
+  } else { // exponent_mod == 2
+    adjusted_exponent = exponent - 2;
+    digits_before_point = 3;
+  }
+
+  // Adjust the decimal representation to match the new exponent
+  int new_decimal_point = adjusted_exponent + 1;
+  int shift = decimal_point - new_decimal_point;
+
+  // Adjust the decimal representation based on the shift direction
+  if (shift > 0) {
+    // Need to shift right, add trailing zeros
+    int required_length = decimal_rep_length + shift;
+    if (required_length > kDecimalRepCapacity - 1) {
+      required_length = kDecimalRepCapacity - 1;
+    }
+    for (int i = decimal_rep_length; i < required_length; ++i) {
+      decimal_rep[i] = '0';
+    }
+    decimal_rep_length = required_length;
+  } else if (shift < 0) {
+    // Need to shift left, move the digits
+    int absolute_shift = -shift;
+    if (absolute_shift >= decimal_rep_length) {
+      // All digits are shifted out, result is 0
+      decimal_rep[0] = '0';
+      decimal_rep_length = 1;
+      digits_before_point = 1;
+    } else {
+      // Move the digits left by absolute_shift positions
+      for (int i = 0; i < decimal_rep_length - absolute_shift; ++i) {
+        decimal_rep[i] = decimal_rep[i + absolute_shift];
+      }
+      decimal_rep_length -= absolute_shift;
+      // Add trailing zeros if needed
+      if (decimal_rep_length < digits_before_point) {
+        for (int i = decimal_rep_length; i < digits_before_point; ++i) {
+          decimal_rep[i] = '0';
+        }
+        decimal_rep_length = digits_before_point;
+      }
+    }
+  }
+
+  // Create the engineering notation representation
+  result_builder->AddSubstring(decimal_rep, digits_before_point);
+  if (decimal_rep_length > digits_before_point) {
+    result_builder->AddCharacter('.');
+    result_builder->AddSubstring(&decimal_rep[digits_before_point], decimal_rep_length - digits_before_point);
+  } else if ((flags_ & EMIT_TRAILING_DECIMAL_POINT_IN_EXPONENTIAL) != 0) {
+    result_builder->AddCharacter('.');
+    if ((flags_ & EMIT_TRAILING_ZERO_AFTER_POINT_IN_EXPONENTIAL) != 0) {
+      result_builder->AddCharacter('0');
+    }
+  }
+  result_builder->AddCharacter(exponent_character_);
+  if (adjusted_exponent < 0) {
+    result_builder->AddCharacter('-');
+    adjusted_exponent = -adjusted_exponent;
+  } else {
+    if ((flags_ & EMIT_POSITIVE_EXPONENT_SIGN) != 0) {
+      result_builder->AddCharacter('+');
+    }
+  }
+  DOUBLE_CONVERSION_ASSERT(adjusted_exponent < 1e4);
+  // Changing this constant requires updating the comment of DoubleToStringConverter constructor
+  const int kMaxExponentLength = 5;
+  char buffer[kMaxExponentLength + 1];
+  buffer[kMaxExponentLength] = '\0';
+  int first_char_pos = kMaxExponentLength;
+  if (adjusted_exponent == 0) {
+    buffer[--first_char_pos] = '0';
+  } else {
+    while (adjusted_exponent > 0) {
+      buffer[--first_char_pos] = '0' + (adjusted_exponent % 10);
+      adjusted_exponent /= 10;
+    }
+  }
+  // Add prefix '0' to make exponent width >= min(min_exponent_with_, kMaxExponentLength)
+  // For example: convert 1e+9 -> 1e+09, if min_exponent_with_ is set to 2
+  while(kMaxExponentLength - first_char_pos < std::min(min_exponent_width_, kMaxExponentLength)) {
+    buffer[--first_char_pos] = '0';
+  }
+  result_builder->AddSubstring(&buffer[first_char_pos],
+                               kMaxExponentLength - first_char_pos);
+  return true;
+}
+
+
 bool DoubleToStringConverter::ToPrecision(double value,
                                           int precision,
                                           StringBuilder* result_builder) const {
@@ -368,6 +515,16 @@ bool DoubleToStringConverter::ToPrecision(double value,
   return true;
 }
 
+bool DoubleToStringConverter::ToAsciiCustomPrecision(double v, int min_digits, int max_digits,
+                                                     char* buffer, int buffer_length,
+                                                     int* length, int* decimal_point) const {
+  DOUBLE_CONVERSION_ASSERT(min_digits >= 1 && max_digits <= kMaxPrecisionDigits);
+  DOUBLE_CONVERSION_ASSERT(min_digits <= max_digits);
+  bool sign;
+  return DoubleToAscii(v, CUSTOM_PRECISION, (max_digits << 16) | min_digits,
+                      buffer, buffer_length, &sign, length, decimal_point);
+}
+
 
 static BignumDtoaMode DtoaToBignumDtoaMode(
     DoubleToStringConverter::DtoaMode dtoa_mode) {
@@ -377,6 +534,7 @@ static BignumDtoaMode DtoaToBignumDtoaMode(
         return BIGNUM_DTOA_SHORTEST_SINGLE;
     case DoubleToStringConverter::FIXED:     return BIGNUM_DTOA_FIXED;
     case DoubleToStringConverter::PRECISION: return BIGNUM_DTOA_PRECISION;
+    case DoubleToStringConverter::CUSTOM_PRECISION: return BIGNUM_DTOA_PRECISION;
     default:
       DOUBLE_CONVERSION_UNREACHABLE();
   }
@@ -432,6 +590,17 @@ void DoubleToStringConverter::DoubleToAscii(double v,
     case PRECISION:
       fast_worked = FastDtoa(v, FAST_DTOA_PRECISION, requested_digits,
                              vector, length, point);
+      break;
+    case CUSTOM_PRECISION:
+      // For custom precision mode, we first try with the minimum requested digits
+      // and increment until we find the shortest representation that is accurate
+      fast_worked = false;
+      int min_digits = requested_digits & 0xFFFF;
+      int max_digits = requested_digits >> 16;
+      for (int digits = min_digits; digits <= max_digits && !fast_worked; digits++) {
+        fast_worked = FastDtoa(v, FAST_DTOA_PRECISION, digits, vector, length, point);
+        // FastDtoa returns true only if the result is accurate enough
+      }
       break;
     default:
       fast_worked = false;

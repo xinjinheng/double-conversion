@@ -333,6 +333,37 @@ class DoubleToStringConverter {
                      int requested_digits,
                      StringBuilder* result_builder) const;
 
+  // Computes a representation in engineering notation with requested_digits
+  // after the decimal point. The last emitted digit is rounded.
+  // Engineering notation is similar to exponential notation, but the exponent
+  // is always a multiple of 3. If requested_digits equals -1, then the shortest
+  // engineering representation is computed.
+  //
+  // Examples with EMIT_POSITIVE_EXPONENT_SIGN deactivated, and
+  //               exponent_character set to 'e'.
+  //   ToEngineering(3.12, 1) -> "3.1e0"
+  //   ToEngineering(5000.0, 3) -> "5.000e3"
+  //   ToEngineering(0.001, 2) -> "1.00e-3"
+  //   ToEngineering(31415, -1) -> "31.415e3"
+  //   ToEngineering(0.0000012345, 2) -> "1.23e-6"
+  //   ToEngineering(123456789000000, 3) -> "123.457e9"
+  //   ToEngineering(1234, 0) -> "1.234e3"
+  //
+  // Returns true if the conversion succeeds. The conversion always succeeds
+  // except for the following cases:
+  //   - the input value is special and no infinity_symbol or nan_symbol has
+  //     been provided to the constructor,
+  //   - 'requested_digits' > kMaxExponentialDigits.
+  //
+  // The last condition implies that the result never contains more than
+  // kMaxExponentialDigits + 9 characters (the sign, up to two digits before
+  // the decimal point, the decimal point, the exponent character, the
+  // exponent's sign, and at most 3 exponent digits).
+  // In addition, the buffer must be able to hold the trailing '\0' character.
+  bool ToEngineering(double value,
+                     int requested_digits,
+                     StringBuilder* result_builder) const;
+
 
   // Computes 'precision' leading digits of the given 'value' and returns them
   // either in exponential or decimal format, depending on
@@ -386,7 +417,10 @@ class DoubleToStringConverter {
     // If the input number is big, the output will be big.
     FIXED,
     // Fixed number of digits (independent of the decimal point).
-    PRECISION
+    PRECISION,
+    // Custom precision mode: produce between min and max significant digits,
+    // preferring the shortest representation that is still accurate enough.
+    CUSTOM_PRECISION
   };
 
   // Converts the given double 'v' to digit characters. 'v' must not be NaN,

@@ -636,6 +636,7 @@ double StringToDoubleConverter::StringToIeee(
   }
 
   // Parse exponential part.
+  bool is_engineering_notation = false;
   if (*current == 'e' || *current == 'E') {
     if (octal && !allow_trailing_junk) return junk_string_value_;
     if (octal) goto parsing_done;
@@ -649,6 +650,51 @@ double StringToDoubleConverter::StringToIeee(
         return junk_string_value_;
       }
     }
+  } else if (*current == '×') {
+    // Support for engineering notation: ×10^ or ×10
+    is_engineering_notation = true;
+    Iterator junk_begin = current;
+    ++current;
+    if (current == end) {
+      if (allow_trailing_junk) {
+        current = junk_begin;
+        goto parsing_done;
+      } else {
+        return junk_string_value_;
+      }
+    }
+    // Check for '10' after ×
+    if (*current != '1' || current + 1 == end || *(current + 1) != '0') {
+      if (allow_trailing_junk) {
+        current = junk_begin;
+        goto parsing_done;
+      } else {
+        return junk_string_value_;
+      }
+    }
+    current += 2;
+    if (current == end) {
+      if (allow_trailing_junk) {
+        current = junk_begin;
+        goto parsing_done;
+      } else {
+        return junk_string_value_;
+      }
+    }
+    // Check for '^' after '×10'
+    if (*current == '^') {
+      ++current;
+      if (current == end) {
+        if (allow_trailing_junk) {
+          current = junk_begin;
+          goto parsing_done;
+        } else {
+          return junk_string_value_;
+        }
+      }
+    }
+  }
+  if (is_engineering_notation || *current == 'e' || *current == 'E') {
     char exponen_sign = '+';
     if (*current == '+' || *current == '-') {
       exponen_sign = static_cast<char>(*current);
@@ -688,6 +734,7 @@ double StringToDoubleConverter::StringToIeee(
     } while (current != end && *current >= '0' && *current <= '9');
 
     exponent += (exponen_sign == '-' ? -num : num);
+  }
   }
 
   if (!(allow_trailing_spaces || allow_trailing_junk) && (current != end)) {
