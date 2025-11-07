@@ -56,16 +56,16 @@ bool DoubleToStringConverter::HandleSpecialValues(
     StringBuilder* result_builder) const {
   Double double_inspect(value);
   if (double_inspect.IsInfinite()) {
-    if (infinity_symbol_ == DOUBLE_CONVERSION_NULLPTR) return false;
+    const char* symbol = (infinity_symbol_ != DOUBLE_CONVERSION_NULLPTR) ? infinity_symbol_ : "Infinity";
     if (value < 0) {
       result_builder->AddCharacter('-');
     }
-    result_builder->AddString(infinity_symbol_);
+    result_builder->AddString(symbol);
     return true;
   }
   if (double_inspect.IsNan()) {
-    if (nan_symbol_ == DOUBLE_CONVERSION_NULLPTR) return false;
-    result_builder->AddString(nan_symbol_);
+    const char* symbol = (nan_symbol_ != DOUBLE_CONVERSION_NULLPTR) ? nan_symbol_ : "NaN";
+    result_builder->AddString(symbol);
     return true;
   }
   return false;
