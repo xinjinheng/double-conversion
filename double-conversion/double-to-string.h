@@ -29,6 +29,8 @@
 #define DOUBLE_CONVERSION_DOUBLE_TO_STRING_H_
 
 #include "utils.h"
+#include "error-handling.h"
+#include "performance-monitoring.h"
 
 namespace double_conversion {
 
@@ -245,6 +247,11 @@ class DoubleToStringConverter {
   // digits, however, it only needs one significant digit 1, and thus the
   // result is 100000000000000000000000, which has 24 digits.
   bool ToShortest(double value, StringBuilder* result_builder) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(result_builder, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_BUFFER_SIZE(result_builder->buffer(), 1, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
     return ToShortestIeeeNumber(value, result_builder, SHORTEST);
   }
 
@@ -256,6 +263,11 @@ class DoubleToStringConverter {
   // digits, however, it only needs one significant digit 1, and thus the
   // result is 100000000000, which has 12 digits.
   bool ToShortestSingle(float value, StringBuilder* result_builder) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(result_builder, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_BUFFER_SIZE(result_builder->buffer(), 1, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
     return ToShortestIeeeNumber(value, result_builder, SHORTEST_SINGLE);
   }
 
@@ -297,7 +309,21 @@ class DoubleToStringConverter {
   // In addition, the buffer must be able to hold the trailing '\0' character.
   bool ToFixed(double value,
                int requested_digits,
-               StringBuilder* result_builder) const;
+               StringBuilder* result_builder) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(result_builder, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_BUFFER_SIZE(result_builder->buffer(), 1, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_PARAM_RANGE(requested_digits, 0, kMaxFixedDigitsAfterPoint, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
+    // Delegate to the actual implementation
+    return ToFixedImpl(value, requested_digits, result_builder);
+  }
+
+ private:
+  bool ToFixedImpl(double value,
+                   int requested_digits,
+                   StringBuilder* result_builder) const;
 
   // Computes a representation in exponential format with requested_digits
   // after the decimal point. The last emitted digit is rounded.
@@ -331,7 +357,21 @@ class DoubleToStringConverter {
   // In addition, the buffer must be able to hold the trailing '\0' character.
   bool ToExponential(double value,
                      int requested_digits,
-                     StringBuilder* result_builder) const;
+                     StringBuilder* result_builder) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(result_builder, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_BUFFER_SIZE(result_builder->buffer(), 1, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_PARAM_RANGE(requested_digits, -1, kMaxExponentialDigits, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
+    // Delegate to the actual implementation
+    return ToExponentialImpl(value, requested_digits, result_builder);
+  }
+
+ private:
+  bool ToExponentialImpl(double value,
+                         int requested_digits,
+                         StringBuilder* result_builder) const;
 
 
   // Computes 'precision' leading digits of the given 'value' and returns them
@@ -372,7 +412,21 @@ class DoubleToStringConverter {
   // In addition, the buffer must be able to hold the trailing '\0' character.
   bool ToPrecision(double value,
                    int precision,
-                   StringBuilder* result_builder) const;
+                   StringBuilder* result_builder) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(result_builder, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_BUFFER_SIZE(result_builder->buffer(), 1, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_PARAM_RANGE(precision, kMinPrecisionDigits, kMaxPrecisionDigits, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
+    // Delegate to the actual implementation
+    return ToPrecisionImpl(value, precision, result_builder);
+  }
+
+ private:
+  bool ToPrecisionImpl(double value,
+                       int precision,
+                       StringBuilder* result_builder) const;
 
   enum DtoaMode {
     // Produce the shortest correct representation.
@@ -439,7 +493,36 @@ class DoubleToStringConverter {
                             int buffer_length,
                             bool* sign,
                             int* length,
-                            int* point);
+                            int* point) {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(buffer, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_PARAM_RANGE(buffer_length, 1, kBase10MaximalLength + 1, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_NULL(sign, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_NULL(length, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_NULL(point, DOUBLE_CONVERSION_NULLPTR);
+    
+    // Check requested_digits based on mode
+    if (mode == FIXED) {
+      DC_CHECK_PARAM_RANGE(requested_digits, 0, kMaxFixedDigitsAfterPoint, DOUBLE_CONVERSION_NULLPTR);
+    } else if (mode == PRECISION) {
+      DC_CHECK_PARAM_RANGE(requested_digits, kMinPrecisionDigits, kMaxPrecisionDigits, DOUBLE_CONVERSION_NULLPTR);
+    }
+    
+    DC_CHECK_TIMEOUT();
+    // Delegate to the actual implementation
+    DoubleToAsciiImpl(v, mode, requested_digits, buffer, buffer_length, sign, length, point);
+  }
+
+ private:
+  static void DoubleToAsciiImpl(double v,
+                                DtoaMode mode,
+                                int requested_digits,
+                                char* buffer,
+                                int buffer_length,
+                                bool* sign,
+                                int* length,
+                                int* point);
 
  private:
   // Implementation for ToShortest and ToShortestSingle.

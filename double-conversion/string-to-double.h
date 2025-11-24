@@ -29,6 +29,8 @@
 #define DOUBLE_CONVERSION_STRING_TO_DOUBLE_H_
 
 #include "utils.h"
+#include "error-handling.h"
+#include "performance-monitoring.h"
 
 namespace double_conversion {
 
@@ -185,36 +187,123 @@ class StringToDoubleConverter {
   // in the 'processed_characters_count'. Trailing junk is never included.
   double StringToDouble(const char* buffer,
                         int length,
-                        int* processed_characters_count) const;
+                        int* processed_characters_count) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(buffer, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_PARAM_RANGE(length, 0, INT_MAX, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_NULL(processed_characters_count, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
+    // Delegate to the actual implementation
+    return StringToDoubleImpl(buffer, length, processed_characters_count);
+  }
+
+ private:
+  double StringToDoubleImpl(const char* buffer,
+                           int length,
+                           int* processed_characters_count) const;
 
   // Same as StringToDouble above but for 16 bit characters.
   double StringToDouble(const uc16* buffer,
                         int length,
-                        int* processed_characters_count) const;
+                        int* processed_characters_count) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(buffer, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_PARAM_RANGE(length, 0, INT_MAX, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_NULL(processed_characters_count, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
+    // Delegate to the actual implementation
+    return StringToDoubleImpl(buffer, length, processed_characters_count);
+  }
+
+ private:
+  double StringToDoubleImpl(const uc16* buffer,
+                           int length,
+                           int* processed_characters_count) const;
 
   // Same as StringToDouble but reads a float.
   // Note that this is not equivalent to static_cast<float>(StringToDouble(...))
   // due to potential double-rounding.
   float StringToFloat(const char* buffer,
                       int length,
-                      int* processed_characters_count) const;
+                      int* processed_characters_count) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(buffer, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_PARAM_RANGE(length, 0, INT_MAX, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_NULL(processed_characters_count, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
+    // Delegate to the actual implementation
+    return StringToFloatImpl(buffer, length, processed_characters_count);
+  }
+
+ private:
+  float StringToFloatImpl(const char* buffer,
+                         int length,
+                         int* processed_characters_count) const;
 
   // Same as StringToFloat above but for 16 bit characters.
   float StringToFloat(const uc16* buffer,
                       int length,
-                      int* processed_characters_count) const;
+                      int* processed_characters_count) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(buffer, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_PARAM_RANGE(length, 0, INT_MAX, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_NULL(processed_characters_count, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
+    // Delegate to the actual implementation
+    return StringToFloatImpl(buffer, length, processed_characters_count);
+  }
+
+ private:
+  float StringToFloatImpl(const uc16* buffer,
+                         int length,
+                         int* processed_characters_count) const;
 
   // Same as StringToDouble for T = double, and StringToFloat for T = float.
   template <typename T>
   T StringTo(const char* buffer,
              int length,
-             int* processed_characters_count) const;
+             int* processed_characters_count) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(buffer, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_PARAM_RANGE(length, 0, INT_MAX, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_NULL(processed_characters_count, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
+    // Delegate to the actual implementation
+    return StringToImpl<T>(buffer, length, processed_characters_count);
+  }
 
   // Same as StringTo above but for 16 bit characters.
   template <typename T>
   T StringTo(const uc16* buffer,
              int length,
-             int* processed_characters_count) const;
+             int* processed_characters_count) const {
+    DC_SCOPED_CONCURRENT_REQUEST();
+    DC_PERFORMANCE_CONTEXT();
+    DC_CHECK_NULL(buffer, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_PARAM_RANGE(length, 0, INT_MAX, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_NULL(processed_characters_count, DOUBLE_CONVERSION_NULLPTR);
+    DC_CHECK_TIMEOUT();
+    // Delegate to the actual implementation
+    return StringToImpl<T>(buffer, length, processed_characters_count);
+  }
+
+ private:
+  // Actual implementation of StringTo for 8 bit characters.
+  template <typename T>
+  T StringToImpl(const char* buffer,
+                 int length,
+                 int* processed_characters_count) const;
+
+  // Actual implementation of StringTo for 16 bit characters.
+  template <typename T>
+  T StringToImpl(const uc16* buffer,
+                 int length,
+                 int* processed_characters_count) const;
 
  private:
   const int flags_;

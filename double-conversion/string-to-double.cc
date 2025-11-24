@@ -30,6 +30,8 @@
 #include <cmath>
 
 #include "string-to-double.h"
+#include "error-handling.h"
+#include "performance-monitoring.h"
 
 #include "ieee.h"
 #include "strtod.h"
@@ -421,8 +423,15 @@ double StringToDoubleConverter::StringToIeee(
     int length,
     bool read_as_double,
     int* processed_characters_count) const {
+  DC_PERFORMANCE_CONTEXT();
+  DC_SCOPED_CONCURRENT_REQUEST();
+  
   Iterator current = input;
   Iterator end = input + length;
+
+  DC_CHECK_NULL(input, this);
+  DC_CHECK_PARAM_RANGE(length, 0, INT_MAX, this);
+  DC_CHECK_NULL(processed_characters_count, this);
 
   *processed_characters_count = 0;
 
@@ -746,7 +755,7 @@ double StringToDoubleConverter::StringToIeee(
 }
 
 
-double StringToDoubleConverter::StringToDouble(
+double StringToDoubleConverter::StringToDoubleImpl(
     const char* buffer,
     int length,
     int* processed_characters_count) const {
@@ -754,7 +763,7 @@ double StringToDoubleConverter::StringToDouble(
 }
 
 
-double StringToDoubleConverter::StringToDouble(
+double StringToDoubleConverter::StringToDoubleImpl(
     const uc16* buffer,
     int length,
     int* processed_characters_count) const {
@@ -762,7 +771,7 @@ double StringToDoubleConverter::StringToDouble(
 }
 
 
-float StringToDoubleConverter::StringToFloat(
+float StringToDoubleConverter::StringToFloatImpl(
     const char* buffer,
     int length,
     int* processed_characters_count) const {
@@ -771,7 +780,7 @@ float StringToDoubleConverter::StringToFloat(
 }
 
 
-float StringToDoubleConverter::StringToFloat(
+float StringToDoubleConverter::StringToFloatImpl(
     const uc16* buffer,
     int length,
     int* processed_characters_count) const {
@@ -780,39 +789,39 @@ float StringToDoubleConverter::StringToFloat(
 }
 
 
-template<>
-double StringToDoubleConverter::StringTo<double>(
+template<> 
+double StringToDoubleConverter::StringToImpl<double>(
     const char* buffer,
     int length,
     int* processed_characters_count) const {
-    return StringToDouble(buffer, length, processed_characters_count);
+    return StringToDoubleImpl(buffer, length, processed_characters_count);
 }
 
 
-template<>
-float StringToDoubleConverter::StringTo<float>(
+template<> 
+float StringToDoubleConverter::StringToImpl<float>(
     const char* buffer,
     int length,
     int* processed_characters_count) const {
-    return StringToFloat(buffer, length, processed_characters_count);
+    return StringToFloatImpl(buffer, length, processed_characters_count);
 }
 
 
-template<>
-double StringToDoubleConverter::StringTo<double>(
+template<> 
+double StringToDoubleConverter::StringToImpl<double>(
     const uc16* buffer,
     int length,
     int* processed_characters_count) const {
-    return StringToDouble(buffer, length, processed_characters_count);
+    return StringToDoubleImpl(buffer, length, processed_characters_count);
 }
 
 
-template<>
-float StringToDoubleConverter::StringTo<float>(
+template<> 
+float StringToDoubleConverter::StringToImpl<float>(
     const uc16* buffer,
     int length,
     int* processed_characters_count) const {
-    return StringToFloat(buffer, length, processed_characters_count);
+    return StringToFloatImpl(buffer, length, processed_characters_count);
 }
 
 }  // namespace double_conversion
