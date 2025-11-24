@@ -30,6 +30,8 @@
 #include <cmath>
 
 #include "double-to-string.h"
+#include "error-handling.h"
+#include "performance-monitoring.h"
 
 #include "bignum-dtoa.h"
 #include "fast-dtoa.h"
@@ -175,7 +177,12 @@ bool DoubleToStringConverter::ToShortestIeeeNumber(
     double value,
     StringBuilder* result_builder,
     DoubleToStringConverter::DtoaMode mode) const {
-  DOUBLE_CONVERSION_ASSERT(mode == SHORTEST || mode == SHORTEST_SINGLE);
+  DC_PERFORMANCE_CONTEXT();
+  DC_SCOPED_CONCURRENT_REQUEST();
+  
+  DC_CHECK_PARAM_RANGE(mode, SHORTEST, SHORTEST_SINGLE, this);
+  DC_CHECK_NULL(result_builder, this);
+  
   if (Double(value).IsSpecial()) {
     return HandleSpecialValues(value, result_builder);
   }
@@ -209,9 +216,15 @@ bool DoubleToStringConverter::ToShortestIeeeNumber(
 }
 
 
-bool DoubleToStringConverter::ToFixed(double value,
-                                      int requested_digits,
-                                      StringBuilder* result_builder) const {
+bool DoubleToStringConverter::ToFixedImpl(double value,
+                                          int requested_digits,
+                                          StringBuilder* result_builder) const {
+  DC_PERFORMANCE_CONTEXT();
+  DC_SCOPED_CONCURRENT_REQUEST();
+  
+  DC_CHECK_PARAM_RANGE(requested_digits, 0, kMaxFixedDigitsAfterPoint, this);
+  DC_CHECK_NULL(result_builder, this);
+  
   DOUBLE_CONVERSION_ASSERT(kMaxFixedDigitsBeforePoint == 60);
   const double kFirstNonFixed = 1e60;
 
@@ -245,10 +258,16 @@ bool DoubleToStringConverter::ToFixed(double value,
 }
 
 
-bool DoubleToStringConverter::ToExponential(
+bool DoubleToStringConverter::ToExponentialImpl(
     double value,
     int requested_digits,
     StringBuilder* result_builder) const {
+  DC_PERFORMANCE_CONTEXT();
+  DC_SCOPED_CONCURRENT_REQUEST();
+  
+  DC_CHECK_PARAM_RANGE(requested_digits, -1, kMaxExponentialDigits, this);
+  DC_CHECK_NULL(result_builder, this);
+  
   if (Double(value).IsSpecial()) {
     return HandleSpecialValues(value, result_builder);
   }
@@ -300,9 +319,15 @@ bool DoubleToStringConverter::ToExponential(
 }
 
 
-bool DoubleToStringConverter::ToPrecision(double value,
-                                          int precision,
-                                          StringBuilder* result_builder) const {
+bool DoubleToStringConverter::ToPrecisionImpl(double value,
+                                               int precision,
+                                               StringBuilder* result_builder) const {
+  DC_PERFORMANCE_CONTEXT();
+  DC_SCOPED_CONCURRENT_REQUEST();
+  
+  DC_CHECK_PARAM_RANGE(precision, kMinPrecisionDigits, kMaxPrecisionDigits, this);
+  DC_CHECK_NULL(result_builder, this);
+  
   if (Double(value).IsSpecial()) {
     return HandleSpecialValues(value, result_builder);
   }
@@ -383,14 +408,24 @@ static BignumDtoaMode DtoaToBignumDtoaMode(
 }
 
 
-void DoubleToStringConverter::DoubleToAscii(double v,
-                                            DtoaMode mode,
-                                            int requested_digits,
-                                            char* buffer,
-                                            int buffer_length,
-                                            bool* sign,
-                                            int* length,
-                                            int* point) {
+void DoubleToStringConverter::DoubleToAsciiImpl(double v,
+                                                DtoaMode mode,
+                                                int requested_digits,
+                                                char* buffer,
+                                                int buffer_length,
+                                                bool* sign,
+                                                int* length,
+                                                int* point) {
+  DC_PERFORMANCE_CONTEXT();
+  
+  DC_CHECK_PARAM_RANGE(mode, SHORTEST, PRECISION, this);
+  DC_CHECK_PARAM_RANGE(requested_digits, -1, kMaxPrecisionDigits, this);
+  DC_CHECK_NULL(buffer, this);
+  DC_CHECK_PARAM_RANGE(buffer_length, kBase10MaximalLength + 1, INT_MAX, this);
+  DC_CHECK_NULL(sign, this);
+  DC_CHECK_NULL(length, this);
+  DC_CHECK_NULL(point, this);
+  
   Vector<char> vector(buffer, buffer_length);
   DOUBLE_CONVERSION_ASSERT(!Double(v).IsSpecial());
   DOUBLE_CONVERSION_ASSERT(mode == SHORTEST || mode == SHORTEST_SINGLE || requested_digits >= 0);
