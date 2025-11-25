@@ -28,6 +28,7 @@
 #include <cmath>
 
 #include "fixed-dtoa.h"
+#include "safe-mode.h"
 #include "ieee.h"
 
 namespace double_conversion {
@@ -119,6 +120,9 @@ static const int kDoubleSignificandSize = 53;  // Includes the hidden bit.
 
 static void FillDigits32FixedLength(uint32_t number, int requested_length,
                                     Vector<char> buffer, int* length) {
+  // Buffer overflow check
+  DC_CHECK_BUFFER_OVERFLOW(buffer.length(), (*length) + requested_length, "fixed-dtoa", "FillDigits32FixedLength", __LINE__);
+  
   for (int i = requested_length - 1; i >= 0; --i) {
     buffer[(*length) + i] = '0' + number % 10;
     number /= 10;
@@ -128,6 +132,9 @@ static void FillDigits32FixedLength(uint32_t number, int requested_length,
 
 
 static void FillDigits32(uint32_t number, Vector<char> buffer, int* length) {
+  // Buffer overflow check: max 10 digits for 32-bit unsigned integer
+  DC_CHECK_BUFFER_OVERFLOW(buffer.length(), (*length) + 10, "fixed-dtoa", "FillDigits32", __LINE__);
+  
   int number_length = 0;
   // We fill the digits in reverse order and exchange them afterwards.
   while (number != 0) {
@@ -152,6 +159,9 @@ static void FillDigits32(uint32_t number, Vector<char> buffer, int* length) {
 
 static void FillDigits64FixedLength(uint64_t number,
                                     Vector<char> buffer, int* length) {
+  // Buffer overflow check: fixed 3+7+7=17 digits
+  DC_CHECK_BUFFER_OVERFLOW(buffer.length(), (*length) + 17, "fixed-dtoa", "FillDigits64FixedLength", __LINE__);
+  
   const uint32_t kTen7 = 10000000;
   // For efficiency cut the number into 3 uint32_t parts, and print those.
   uint32_t part2 = static_cast<uint32_t>(number % kTen7);
@@ -166,6 +176,9 @@ static void FillDigits64FixedLength(uint64_t number,
 
 
 static void FillDigits64(uint64_t number, Vector<char> buffer, int* length) {
+  // Buffer overflow check: max 19 digits for 64-bit unsigned integer
+  DC_CHECK_BUFFER_OVERFLOW(buffer.length(), (*length) + 19, "fixed-dtoa", "FillDigits64", __LINE__);
+  
   const uint32_t kTen7 = 10000000;
   // For efficiency cut the number into 3 uint32_t parts, and print those.
   uint32_t part2 = static_cast<uint32_t>(number % kTen7);

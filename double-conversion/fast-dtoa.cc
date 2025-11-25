@@ -26,6 +26,7 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "fast-dtoa.h"
+#include "safe-mode.h"
 
 #include "cached-powers.h"
 #include "diy-fp.h"
@@ -638,8 +639,15 @@ bool FastDtoa(double v,
               Vector<char> buffer,
               int* length,
               int* decimal_point) {
-  DOUBLE_CONVERSION_ASSERT(v > 0);
-  DOUBLE_CONVERSION_ASSERT(!Double(v).IsSpecial());
+  // Parameter validation
+  DC_CHECK_PARAMETER(v > 0, "fast-dtoa", "FastDtoa", __LINE__);
+  DC_CHECK_PARAMETER(!Double(v).IsSpecial(), "fast-dtoa", "FastDtoa", __LINE__);
+  DC_CHECK_PARAMETER(mode >= FAST_DTOA_SHORTEST && mode <= FAST_DTOA_PRECISION, "fast-dtoa", "FastDtoa", __LINE__);
+  DC_CHECK_PARAMETER(requested_digits >= 0, "fast-dtoa", "FastDtoa", __LINE__);
+  DC_CHECK_NULL(buffer.start(), "fast-dtoa", "FastDtoa", __LINE__);
+  DC_CHECK_PARAMETER(buffer.length() > 0, "fast-dtoa", "FastDtoa", __LINE__);
+  DC_CHECK_NULL(length, "fast-dtoa", "FastDtoa", __LINE__);
+  DC_CHECK_NULL(decimal_point, "fast-dtoa", "FastDtoa", __LINE__);
 
   bool result = false;
   int decimal_exponent = 0;
