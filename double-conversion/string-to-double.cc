@@ -30,6 +30,7 @@
 #include <cmath>
 
 #include "string-to-double.h"
+#include "safe-mode.h"
 
 #include "ieee.h"
 #include "strtod.h"
@@ -421,6 +422,11 @@ double StringToDoubleConverter::StringToIeee(
     int length,
     bool read_as_double,
     int* processed_characters_count) const {
+  // Parameter validation
+  DC_CHECK_NULL(input, "string-to-double", "StringToIeee", __LINE__);
+  DC_CHECK_PARAMETER(length >= 0, "string-to-double", "StringToIeee", __LINE__);
+  DC_CHECK_NULL(processed_characters_count, "string-to-double", "StringToIeee", __LINE__);
+
   Iterator current = input;
   Iterator end = input + length;
 

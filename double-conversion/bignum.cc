@@ -30,6 +30,7 @@
 
 #include "bignum.h"
 #include "utils.h"
+#include "safe-mode.h"
 
 namespace double_conversion {
 
@@ -132,7 +133,7 @@ static uint64_t HexCharValue(const int c) {
 void Bignum::AssignHexString(Vector<const char> value) {
   Zero();
   // Required capacity could be reduced by ignoring leading zeros.
-  EnsureCapacity(((value.length() * 4) + kBigitSize - 1) / kBigitSize);
+  DC_CHECK(EnsureCapacity(((value.length() * 4) + kBigitSize - 1) / kBigitSize), "bignum", "AssignHexString", __LINE__);
   DOUBLE_CONVERSION_ASSERT(sizeof(uint64_t) * 8 >= kBigitSize + 4);  // TODO: static_assert
   // Accumulates converted hex digits until at least kBigitSize bits.
   // Works with non-factor-of-four kBigitSizes.
@@ -183,7 +184,7 @@ void Bignum::AddBignum(const Bignum& other) {
   //  cccccccccccc 0000
   // In both cases we might need a carry bigit.
 
-  EnsureCapacity(1 + (std::max)(BigitLength(), other.BigitLength()) - exponent_);
+  DC_CHECK(EnsureCapacity(1 + (std::max)(BigitLength(), other.BigitLength()) - exponent_), "bignum", "AddBignum", __LINE__);
   Chunk carry = 0;
   int bigit_pos = other.exponent_ - exponent_;
   DOUBLE_CONVERSION_ASSERT(bigit_pos >= 0);
@@ -242,7 +243,7 @@ void Bignum::ShiftLeft(const int shift_amount) {
   }
   exponent_ += static_cast<int16_t>(shift_amount / kBigitSize);
   const int local_shift = shift_amount % kBigitSize;
-  EnsureCapacity(used_bigits_ + 1);
+  DC_CHECK(EnsureCapacity(used_bigits_ + 1), "bignum", "ShiftLeft", __LINE__);
   BigitsShiftLeft(local_shift);
 }
 
@@ -268,7 +269,7 @@ void Bignum::MultiplyByUInt32(const uint32_t factor) {
     carry = (product >> kBigitSize);
   }
   while (carry != 0) {
-    EnsureCapacity(used_bigits_ + 1);
+    DC_CHECK(EnsureCapacity(used_bigits_ + 1), "bignum", "MultiplyByUInt32", __LINE__);
     RawBigit(used_bigits_) = carry & kBigitMask;
     used_bigits_++;
     carry >>= kBigitSize;
@@ -300,7 +301,7 @@ void Bignum::MultiplyByUInt64(const uint64_t factor) {
         (product_high << (32 - kBigitSize));
   }
   while (carry != 0) {
-    EnsureCapacity(used_bigits_ + 1);
+    DC_CHECK(EnsureCapacity(used_bigits_ + 1), "bignum", "MultiplyByUInt64", __LINE__);
     RawBigit(used_bigits_) = carry & kBigitMask;
     used_bigits_++;
     carry >>= kBigitSize;
@@ -355,7 +356,7 @@ void Bignum::MultiplyByPowerOfTen(const int exponent) {
 void Bignum::Square() {
   DOUBLE_CONVERSION_ASSERT(IsClamped());
   const int product_length = 2 * used_bigits_;
-  EnsureCapacity(product_length);
+  DC_CHECK(EnsureCapacity(product_length), "bignum", "Square", __LINE__);
 
   // Comba multiplication: compute each column separately.
   // Example: r = a2a1a0 * b2b1b0.
@@ -448,7 +449,7 @@ void Bignum::AssignPowerUInt16(uint16_t base, const int power_exponent) {
   }
   const int final_size = bit_size * power_exponent;
   // 1 extra bigit for the shifting, and one for rounded final_size.
-  EnsureCapacity(final_size / kBigitSize + 2);
+  DC_CHECK(EnsureCapacity(final_size / kBigitSize + 2), "bignum", "AssignPowerUInt16", __LINE__);
 
   // Left to Right exponentiation.
   int mask = 1;
@@ -732,7 +733,7 @@ void Bignum::Align(const Bignum& other) {
     // We replace some of the hidden digits (X) of a with 0 digits.
     // a:  aaaaaa000X   or a:   aaaaa0XX
     const int zero_bigits = exponent_ - other.exponent_;
-    EnsureCapacity(used_bigits_ + zero_bigits);
+    DC_CHECK(EnsureCapacity(used_bigits_ + zero_bigits), "bignum", "Align", __LINE__);
     for (int i = used_bigits_ - 1; i >= 0; --i) {
       RawBigit(i + zero_bigits) = RawBigit(i);
     }
