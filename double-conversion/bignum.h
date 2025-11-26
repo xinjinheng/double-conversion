@@ -111,10 +111,11 @@ class Bignum {
   // grow. There are no checks if the stack-allocated space is sufficient.
   static const int kBigitCapacity = kMaxSignificantBits / kBigitSize;
 
-  static void EnsureCapacity(const int size) {
+  static bool EnsureCapacity(const int size) {
     if (size > kBigitCapacity) {
-      DOUBLE_CONVERSION_UNREACHABLE();
+      return false;
     }
+    return true;
   }
   void Align(const Bignum& other);
   void Clamp();

@@ -627,12 +627,17 @@ static void FixupMultiply10(int estimated_power, bool is_even,
     *decimal_point = estimated_power + 1;
   } else {
     *decimal_point = estimated_power;
+    // Check for overflow before multiplying by 10
+    DOUBLE_CONVERSION_SAFE_ASSERT(!numerator->IsMaxValue(), kNumericOverflow, "Numerator overflow before multiplying by 10");
     numerator->Times10();
     if (Bignum::Equal(*delta_minus, *delta_plus)) {
+      DOUBLE_CONVERSION_SAFE_ASSERT(!delta_minus->IsMaxValue(), kNumericOverflow, "Delta minus overflow before multiplying by 10");
       delta_minus->Times10();
       delta_plus->AssignBignum(*delta_minus);
     } else {
+      DOUBLE_CONVERSION_SAFE_ASSERT(!delta_minus->IsMaxValue(), kNumericOverflow, "Delta minus overflow before multiplying by 10");
       delta_minus->Times10();
+      DOUBLE_CONVERSION_SAFE_ASSERT(!delta_plus->IsMaxValue(), kNumericOverflow, "Delta plus overflow before multiplying by 10");
       delta_plus->Times10();
     }
   }

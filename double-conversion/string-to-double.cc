@@ -421,6 +421,9 @@ double StringToDoubleConverter::StringToIeee(
     int length,
     bool read_as_double,
     int* processed_characters_count) const {
+  DOUBLE_CONVERSION_SAFE_ASSERT(input != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "input is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length >= 0, kInvalidArgument, "length must be non-negative");
+  DOUBLE_CONVERSION_SAFE_ASSERT(processed_characters_count != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "processed_characters_count is null");
   Iterator current = input;
   Iterator end = input + length;
 
@@ -465,9 +468,10 @@ double StringToDoubleConverter::StringToIeee(
   if (*current == '+' || *current == '-') {
     sign = (*current == '-');
     ++current;
+    if (current == end) return junk_string_value_;  // Incomplete format: only sign
     Iterator next_non_space = current;
     // Skip following spaces (if allowed).
-    if (!AdvanceToNonspace(&next_non_space, end)) return junk_string_value_;
+    if (!AdvanceToNonspace(&next_non_space, end)) return junk_string_value_;  // Incomplete format: sign followed by spaces only
     if (!allow_spaces_after_sign && (current != next_non_space)) {
       return junk_string_value_;
     }
@@ -477,7 +481,7 @@ double StringToDoubleConverter::StringToIeee(
   if (infinity_symbol_ != DOUBLE_CONVERSION_NULLPTR) {
     if (ConsumeFirstCharacter(*current, infinity_symbol_, allow_case_insensitivity)) {
       if (!ConsumeSubString(&current, end, infinity_symbol_, allow_case_insensitivity)) {
-        return junk_string_value_;
+        return junk_string_value_;  // Incomplete format: partial infinity symbol
       }
 
       if (!(allow_trailing_spaces || allow_trailing_junk) && (current != end)) {
@@ -495,7 +499,7 @@ double StringToDoubleConverter::StringToIeee(
   if (nan_symbol_ != DOUBLE_CONVERSION_NULLPTR) {
     if (ConsumeFirstCharacter(*current, nan_symbol_, allow_case_insensitivity)) {
       if (!ConsumeSubString(&current, end, nan_symbol_, allow_case_insensitivity)) {
-        return junk_string_value_;
+        return junk_string_value_;  // Incomplete format: partial nan symbol
       }
 
       if (!(allow_trailing_spaces || allow_trailing_junk) && (current != end)) {
@@ -524,13 +528,13 @@ double StringToDoubleConverter::StringToIeee(
         (*current == 'x' || *current == 'X')) {
       ++current;
 
-      if (current == end) return junk_string_value_;  // "0x"
+      if (current == end) return junk_string_value_;  // "0x" - incomplete format
 
       bool parse_as_hex_float = (flags_ & ALLOW_HEX_FLOATS) &&
                 IsHexFloatString(current, end, separator_, allow_trailing_junk);
 
       if (!parse_as_hex_float && !isDigit(*current, 16)) {
-        return junk_string_value_;
+        return junk_string_value_;  // Invalid hex digit after "0x"
       }
 
       bool result_is_junk;
@@ -750,6 +754,16 @@ double StringToDoubleConverter::StringToDouble(
     const char* buffer,
     int length,
     int* processed_characters_count) const {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length >= 0, kInvalidArgument, "length must be non-negative");
+  DOUBLE_CONVERSION_SAFE_ASSERT(processed_characters_count != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "processed_characters_count is null");
+  
+  // 处理空字符串
+  if (length == 0) {
+    *processed_characters_count = 0;
+    return 0.0;
+  }
+  
   return StringToIeee(buffer, length, true, processed_characters_count);
 }
 
@@ -758,6 +772,16 @@ double StringToDoubleConverter::StringToDouble(
     const uc16* buffer,
     int length,
     int* processed_characters_count) const {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length >= 0, kInvalidArgument, "length must be non-negative");
+  DOUBLE_CONVERSION_SAFE_ASSERT(processed_characters_count != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "processed_characters_count is null");
+  
+  // 处理空字符串
+  if (length == 0) {
+    *processed_characters_count = 0;
+    return 0.0;
+  }
+  
   return StringToIeee(buffer, length, true, processed_characters_count);
 }
 
@@ -766,6 +790,16 @@ float StringToDoubleConverter::StringToFloat(
     const char* buffer,
     int length,
     int* processed_characters_count) const {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length >= 0, kInvalidArgument, "length must be non-negative");
+  DOUBLE_CONVERSION_SAFE_ASSERT(processed_characters_count != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "processed_characters_count is null");
+  
+  // 处理空字符串
+  if (length == 0) {
+    *processed_characters_count = 0;
+    return 0.0f;
+  }
+  
   return static_cast<float>(StringToIeee(buffer, length, false,
                                          processed_characters_count));
 }
@@ -775,6 +809,16 @@ float StringToDoubleConverter::StringToFloat(
     const uc16* buffer,
     int length,
     int* processed_characters_count) const {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length >= 0, kInvalidArgument, "length must be non-negative");
+  DOUBLE_CONVERSION_SAFE_ASSERT(processed_characters_count != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "processed_characters_count is null");
+  
+  // 处理空字符串
+  if (length == 0) {
+    *processed_characters_count = 0;
+    return 0.0f;
+  }
+  
   return static_cast<float>(StringToIeee(buffer, length, false,
                                          processed_characters_count));
 }
@@ -785,6 +829,8 @@ double StringToDoubleConverter::StringTo<double>(
     const char* buffer,
     int length,
     int* processed_characters_count) const {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length >= 0, kInvalidArgument, "length must be non-negative");
     return StringToDouble(buffer, length, processed_characters_count);
 }
 
@@ -794,6 +840,8 @@ float StringToDoubleConverter::StringTo<float>(
     const char* buffer,
     int length,
     int* processed_characters_count) const {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length >= 0, kInvalidArgument, "length must be non-negative");
     return StringToFloat(buffer, length, processed_characters_count);
 }
 
@@ -803,6 +851,8 @@ double StringToDoubleConverter::StringTo<double>(
     const uc16* buffer,
     int length,
     int* processed_characters_count) const {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length >= 0, kInvalidArgument, "length must be non-negative");
     return StringToDouble(buffer, length, processed_characters_count);
 }
 
@@ -812,6 +862,8 @@ float StringToDoubleConverter::StringTo<float>(
     const uc16* buffer,
     int length,
     int* processed_characters_count) const {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length >= 0, kInvalidArgument, "length must be non-negative");
     return StringToFloat(buffer, length, processed_characters_count);
 }
 
