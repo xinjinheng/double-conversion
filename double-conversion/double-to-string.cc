@@ -54,6 +54,7 @@ const DoubleToStringConverter& DoubleToStringConverter::EcmaScriptConverter() {
 bool DoubleToStringConverter::HandleSpecialValues(
     double value,
     StringBuilder* result_builder) const {
+  DOUBLE_CONVERSION_SAFE_ASSERT(result_builder != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "result_builder is null");
   Double double_inspect(value);
   if (double_inspect.IsInfinite()) {
     if (infinity_symbol_ == DOUBLE_CONVERSION_NULLPTR) return false;
@@ -175,7 +176,8 @@ bool DoubleToStringConverter::ToShortestIeeeNumber(
     double value,
     StringBuilder* result_builder,
     DoubleToStringConverter::DtoaMode mode) const {
-  DOUBLE_CONVERSION_ASSERT(mode == SHORTEST || mode == SHORTEST_SINGLE);
+  DOUBLE_CONVERSION_SAFE_ASSERT(result_builder != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "result_builder is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(mode == SHORTEST || mode == SHORTEST_SINGLE, kInvalidArgument, "Invalid DtoaMode");
   if (Double(value).IsSpecial()) {
     return HandleSpecialValues(value, result_builder);
   }
@@ -383,40 +385,95 @@ static BignumDtoaMode DtoaToBignumDtoaMode(
 }
 
 
-void DoubleToStringConverter::DoubleToAscii(double v,
-                                            DtoaMode mode,
-                                            int requested_digits,
-                                            char* buffer,
-                                            int buffer_length,
-                                            bool* sign,
-                                            int* length,
-                                            int* point) {
+void DoubleToStringConverter::DoubleToAscii(double v, DtoaMode mode, int requested_digits, char* buffer, int buffer_length, bool* sign, int* length, int* point) {
+  // 参数合法性检查
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer_length > 0, kInvalidArgument, "buffer_length must be positive");
+  DOUBLE_CONVERSION_SAFE_ASSERT(sign != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "sign is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "length is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(point != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "point is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(mode >= SHORTEST && mode <= PRECISION, kInvalidArgument, "Invalid DtoaMode");
+  DOUBLE_CONVERSION_SAFE_ASSERT((mode == SHORTEST || mode == SHORTEST_SINGLE) || requested_digits >= 0, kInvalidArgument, "requested_digits must be non-negative for FIXED and PRECISION modes");
+  
+  // 检查特殊值
+  DOUBLE_CONVERSION_SAFE_ASSERT(!Double(v).IsSpecial(), kInvalidArgument, "Special values (NaN/Infinity) should be handled by HandleSpecialValues");
+  
   Vector<char> vector(buffer, buffer_length);
-  DOUBLE_CONVERSION_ASSERT(!Double(v).IsSpecial());
-  DOUBLE_CONVERSION_ASSERT(mode == SHORTEST || mode == SHORTEST_SINGLE || requested_digits >= 0);
-
+  
+  // 处理符号
   if (Double(v).Sign() < 0) {
     *sign = true;
     v = -v;
+    // 检查负数取反后的溢出（虽然double的范围是对称的，但NaN和Infinity已经被排除）
+    DOUBLE_CONVERSION_SAFE_ASSERT(!Double(v).IsNaN() && !Double(v).IsInfinity(), kOverflow, "Negative value overflow when taking absolute value");
   } else {
     *sign = false;
   }
-
-  if (mode == PRECISION && requested_digits == 0) {
-    vector[0] = '\0';
-    *length = 0;
-    *point = 0;
-    return;
-  }
-
-  if (v == 0) {
+  
+  // 处理零
+  if (v == 0.0) {
+    // 确保缓冲区至少有2个字符（'0'和终止符）
+    if (buffer_length < 2) {
+      *length = 0;
+      *point = 0;
+      if (buffer_length > 0) {
+        vector[0] = '\0';
+      }
+      return;
+    }
     vector[0] = '0';
     vector[1] = '\0';
     *length = 1;
     *point = 1;
     return;
   }
-
+  
+  // 处理PRECISION模式下的requested_digits=0
+  if (mode == PRECISION && requested_digits == 0) {
+    if (buffer_length > 0) {
+      vector[0] = '\0';
+    }
+    *length = 0;
+    *point = 0;
+    return;
+  }
+  
+  // 检查requested_digits的范围
+  if (mode == FIXED) {
+    DOUBLE_CONVERSION_SAFE_ASSERT(requested_digits >= 0 && requested_digits <= kMaxFixedDigitsAfterPoint, kInvalidArgument, "requested_digits for FIXED mode must be between 0 and kMaxFixedDigitsAfterPoint");
+  } else if (mode == PRECISION) {
+    DOUBLE_CONVERSION_SAFE_ASSERT(requested_digits >= 1 && requested_digits <= kMaxPrecisionDigits, kInvalidArgument, "requested_digits for PRECISION mode must be between 1 and kMaxPrecisionDigits");
+  }
+  
+  // 确保缓冲区足够大
+  int min_buffer_size;
+  switch (mode) {
+    case SHORTEST:
+      min_buffer_size = kBase10MaximalLength + 1;
+      break;
+    case SHORTEST_SINGLE:
+      min_buffer_size = kBase10MaximalLengthSingle + 1;
+      break;
+    case FIXED:
+      min_buffer_size = kMaxFixedDigitsBeforePoint + requested_digits + 2; // +1 for decimal point, +1 for terminator
+      break;
+    case PRECISION:
+      min_buffer_size = requested_digits + 2; // +1 for decimal point (if needed), +1 for terminator
+      break;
+    default:
+      min_buffer_size = 1;
+      DOUBLE_CONVERSION_UNREACHABLE();
+  }
+  if (buffer_length < min_buffer_size) {
+    // 缓冲区太小，使用bignum版本可能也会失败，这里设置为错误状态
+    *length = 0;
+    *point = 0;
+    if (buffer_length > 0) {
+      vector[0] = '\0';
+    }
+    return;
+  }
+  
   bool fast_worked;
   switch (mode) {
     case SHORTEST:
@@ -437,12 +494,31 @@ void DoubleToStringConverter::DoubleToAscii(double v,
       fast_worked = false;
       DOUBLE_CONVERSION_UNREACHABLE();
   }
-  if (fast_worked) return;
+  
+  if (fast_worked) {
+    // 确保结果被正确终止
+    if (*length < buffer_length) {
+      vector[*length] = '\0';
+    } else {
+      // 缓冲区太小，截断并终止
+      *length = buffer_length - 1;
+      vector[*length] = '\0';
+    }
+    return;
+  }
 
   // If the fast dtoa didn't succeed use the slower bignum version.
   BignumDtoaMode bignum_mode = DtoaToBignumDtoaMode(mode);
   BignumDtoa(v, bignum_mode, requested_digits, vector, length, point);
-  vector[*length] = '\0';
+  
+  // 确保结果被正确终止
+  if (*length < buffer_length) {
+    vector[*length] = '\0';
+  } else {
+    // 缓冲区太小，截断并终止
+    *length = buffer_length - 1;
+    vector[*length] = '\0';
+  }
 }
 
 }  // namespace double_conversion

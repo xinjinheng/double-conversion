@@ -117,8 +117,14 @@ class UInt128 {
 static const int kDoubleSignificandSize = 53;  // Includes the hidden bit.
 
 
-static void FillDigits32FixedLength(uint32_t number, int requested_length,
+static void FillDigits32FixedLength(uint32_t number, int requested_length, 
                                     Vector<char> buffer, int* length) {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer.start() != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Length pointer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(*length >= 0 && *length < buffer.length(), kBufferOverflow, "Buffer length is invalid");
+  DOUBLE_CONVERSION_SAFE_ASSERT(requested_length >= 0, kInvalidParameter, "Requested length is negative");
+  DOUBLE_CONVERSION_SAFE_ASSERT(*length + requested_length <= buffer.length(), kBufferOverflow, "Buffer overflow in FillDigits32FixedLength");
+  
   for (int i = requested_length - 1; i >= 0; --i) {
     buffer[(*length) + i] = '0' + number % 10;
     number /= 10;
@@ -128,13 +134,25 @@ static void FillDigits32FixedLength(uint32_t number, int requested_length,
 
 
 static void FillDigits32(uint32_t number, Vector<char> buffer, int* length) {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer.start() != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Length pointer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(*length >= 0 && *length < buffer.length(), kBufferOverflow, "Buffer length is invalid");
+  
   int number_length = 0;
-  // We fill the digits in reverse order and exchange them afterwards.
-  while (number != 0) {
-    int digit = number % 10;
-    number /= 10;
-    buffer[(*length) + number_length] = static_cast<char>('0' + digit);
+  uint32_t temp = number;
+  while (temp != 0) {
+    temp /= 10;
     number_length++;
+  }
+  
+  DOUBLE_CONVERSION_SAFE_ASSERT(*length + number_length <= buffer.length(), kBufferOverflow, "Buffer overflow in FillDigits32");
+  
+  // We fill the digits in reverse order and exchange them afterwards.
+  temp = number;
+  for (int i = 0; i < number_length; i++) {
+    int digit = temp % 10;
+    temp /= 10;
+    buffer[(*length) + i] = static_cast<char>('0' + digit);
   }
   // Exchange the digits.
   int i = *length;
@@ -150,8 +168,13 @@ static void FillDigits32(uint32_t number, Vector<char> buffer, int* length) {
 }
 
 
-static void FillDigits64FixedLength(uint64_t number,
+static void FillDigits64FixedLength(uint64_t number, 
                                     Vector<char> buffer, int* length) {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer.start() != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Length pointer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(*length >= 0 && *length < buffer.length(), kBufferOverflow, "Buffer length is invalid");
+  DOUBLE_CONVERSION_SAFE_ASSERT(*length + 3 + 7 + 7 <= buffer.length(), kBufferOverflow, "Buffer overflow in FillDigits64FixedLength");
+  
   const uint32_t kTen7 = 10000000;
   // For efficiency cut the number into 3 uint32_t parts, and print those.
   uint32_t part2 = static_cast<uint32_t>(number % kTen7);
@@ -166,12 +189,16 @@ static void FillDigits64FixedLength(uint64_t number,
 
 
 static void FillDigits64(uint64_t number, Vector<char> buffer, int* length) {
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer.start() != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Length pointer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(*length >= 0 && *length < buffer.length(), kBufferOverflow, "Buffer length is invalid");
+  
   const uint32_t kTen7 = 10000000;
   // For efficiency cut the number into 3 uint32_t parts, and print those.
   uint32_t part2 = static_cast<uint32_t>(number % kTen7);
-  number /= kTen7;
-  uint32_t part1 = static_cast<uint32_t>(number % kTen7);
-  uint32_t part0 = static_cast<uint32_t>(number / kTen7);
+  uint64_t temp = number / kTen7;
+  uint32_t part1 = static_cast<uint32_t>(temp % kTen7);
+  uint32_t part0 = static_cast<uint32_t>(temp / kTen7);
 
   if (part0 != 0) {
     FillDigits32(part0, buffer, length);
@@ -307,12 +334,33 @@ static void TrimZeros(Vector<char> buffer, int* length, int* decimal_point) {
 }
 
 
-bool FastFixedDtoa(double v,
-                   int fractional_count,
-                   Vector<char> buffer,
-                   int* length,
-                   int* decimal_point) {
+bool FastFixedDtoa(double v, int fractional_count, Vector<char> buffer, int* length, int* decimal_point) {
   const uint32_t kMaxUInt32 = 0xFFFFFFFF;
+  
+  // 参数合法性检查
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer.start() != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Buffer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(length != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Length pointer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(decimal_point != DOUBLE_CONVERSION_NULLPTR, kNullPointer, "Decimal point pointer is null");
+  DOUBLE_CONVERSION_SAFE_ASSERT(buffer.length() > 0, kInvalidParameter, "Buffer length is zero");
+  DOUBLE_CONVERSION_SAFE_ASSERT(fractional_count >= 0, kInvalidParameter, "Fractional count is negative");
+  
+  // 检查特殊值
+  if (Double(v).IsNaN() || Double(v).IsInfinity()) {
+    return false;
+  }
+  
+  // 检查负数
+  if (Double(v).Sign() < 0) {
+    return false;
+  }
+  
+  // 检查缓冲区大小是否足够
+  // 最大可能的数字长度：整数部分最多21位（2^73 ~= 9.5e21） + 小数部分最多20位 + 小数点1位 + 终止符1位
+  const int kMaxRequiredBufferSize = 21 + 20 + 1 + 1;
+  if (buffer.length() < kMaxRequiredBufferSize) {
+    return false;
+  }
+  
   uint64_t significand = Double(v).Significand();
   int exponent = Double(v).Exponent();
   // v = significand * 2^exponent (with significand a 53bit integer).

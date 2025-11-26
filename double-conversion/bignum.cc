@@ -183,7 +183,15 @@ void Bignum::AddBignum(const Bignum& other) {
   //  cccccccccccc 0000
   // In both cases we might need a carry bigit.
 
-  EnsureCapacity(1 + (std::max)(BigitLength(), other.BigitLength()) - exponent_);
+  if (!EnsureCapacity(1 + (std::max)(BigitLength(), other.BigitLength()) - exponent_)) {
+    // 溢出处理：设置为最大可能值
+    Zero();
+    used_bigits_ = kBigitCapacity;
+    for (int i = 0; i < kBigitCapacity; ++i) {
+      RawBigit(i) = kBigitMask;
+    }
+    return;
+  }
   Chunk carry = 0;
   int bigit_pos = other.exponent_ - exponent_;
   DOUBLE_CONVERSION_ASSERT(bigit_pos >= 0);
@@ -242,7 +250,15 @@ void Bignum::ShiftLeft(const int shift_amount) {
   }
   exponent_ += static_cast<int16_t>(shift_amount / kBigitSize);
   const int local_shift = shift_amount % kBigitSize;
-  EnsureCapacity(used_bigits_ + 1);
+  if (!EnsureCapacity(used_bigits_ + 1)) {
+    // 溢出处理：设置为最大可能值
+    Zero();
+    used_bigits_ = kBigitCapacity;
+    for (int i = 0; i < kBigitCapacity; ++i) {
+      RawBigit(i) = kBigitMask;
+    }
+    return;
+  }
   BigitsShiftLeft(local_shift);
 }
 
@@ -268,7 +284,15 @@ void Bignum::MultiplyByUInt32(const uint32_t factor) {
     carry = (product >> kBigitSize);
   }
   while (carry != 0) {
-    EnsureCapacity(used_bigits_ + 1);
+    if (!EnsureCapacity(used_bigits_ + 1)) {
+      // 溢出处理：设置为最大可能值
+      Zero();
+      used_bigits_ = kBigitCapacity;
+      for (int i = 0; i < kBigitCapacity; ++i) {
+        RawBigit(i) = kBigitMask;
+      }
+      return;
+    }
     RawBigit(used_bigits_) = carry & kBigitMask;
     used_bigits_++;
     carry >>= kBigitSize;
@@ -355,7 +379,15 @@ void Bignum::MultiplyByPowerOfTen(const int exponent) {
 void Bignum::Square() {
   DOUBLE_CONVERSION_ASSERT(IsClamped());
   const int product_length = 2 * used_bigits_;
-  EnsureCapacity(product_length);
+  if (!EnsureCapacity(product_length)) {
+    // 溢出处理：设置为最大可能值
+    Zero();
+    used_bigits_ = kBigitCapacity;
+    for (int i = 0; i < kBigitCapacity; ++i) {
+      RawBigit(i) = kBigitMask;
+    }
+    return;
+  }
 
   // Comba multiplication: compute each column separately.
   // Example: r = a2a1a0 * b2b1b0.

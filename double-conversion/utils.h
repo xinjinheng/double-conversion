@@ -33,6 +33,54 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <cstdio>
+
+// Error code体系
+enum DoubleConversionErrorCode {
+  kSuccess = 0,
+  kNullPointer,
+  kBufferOverflow,
+  kNumericOverflow,
+  kInvalidParameter,
+  kExecutionTimeout,
+  kMemoryLimitExceeded,
+  kConcurrencyLimitExceeded,
+  kInternalError
+};
+
+// 错误信息格式化函数
+inline const char* DoubleConversionErrorToString(DoubleConversionErrorCode error) {
+  switch (error) {
+    case kSuccess: return "Success";
+    case kNullPointer: return "Null pointer";
+    case kBufferOverflow: return "Buffer overflow";
+    case kNumericOverflow: return "Numeric overflow";
+    case kInvalidParameter: return "Invalid parameter";
+    case kExecutionTimeout: return "Execution timeout";
+    case kMemoryLimitExceeded: return "Memory limit exceeded";
+    case kConcurrencyLimitExceeded: return "Concurrency limit exceeded";
+    case kInternalError: return "Internal error";
+    default: return "Unknown error";
+  }
+}
+
+// 安全模式宏定义
+#ifndef DOUBLE_CONVERSION_SAFE_MODE
+#define DOUBLE_CONVERSION_SAFE_MODE 0
+#endif
+
+// 安全断言宏
+#if DOUBLE_CONVERSION_SAFE_MODE
+#define DOUBLE_CONVERSION_SAFE_ASSERT(condition, error_code, message) \
+  if (!(condition)) { \
+    fprintf(stderr, "Double-conversion error: %s (code: %d) at %s:%d\n", \
+            message, error_code, __FILE__, __LINE__); \
+    abort(); \
+  }
+#else
+#define DOUBLE_CONVERSION_SAFE_ASSERT(condition, error_code, message) \
+  DOUBLE_CONVERSION_ASSERT(condition)
+#endif
 
 // For pre-C++11 compatibility
 #if __cplusplus >= 201103L

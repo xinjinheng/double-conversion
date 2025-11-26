@@ -632,14 +632,32 @@ static bool Grisu3Counted(double v,
 }
 
 
-bool FastDtoa(double v,
-              FastDtoaMode mode,
-              int requested_digits,
-              Vector<char> buffer,
-              int* length,
-              int* decimal_point) {
-  DOUBLE_CONVERSION_ASSERT(v > 0);
-  DOUBLE_CONVERSION_ASSERT(!Double(v).IsSpecial());
+bool FastDtoa(double v, FastDtoaMode mode, int requested_digits, Vector<char> buffer, int* length, int* decimal_point) {
+  // Check for special values and invalid inputs
+  if (Double(v).IsNaN()) {
+    return false;
+  }
+  if (Double(v).IsInfinite()) {
+    return false;
+  }
+  if (v <= 0.0) {
+    return false;
+  }
+  if (mode == FAST_DTOA_PRECISION && requested_digits <= 0) {
+    return false;
+  }
+  if (mode == FAST_DTOA_PRECISION && requested_digits > kMaxPrecisionDigits) {
+    return false;
+  }
+  if (buffer.length() < kFastDtoaMaximalLength + 1) {
+    return false;
+  }
+  if (length == nullptr || decimal_point == nullptr) {
+    return false;
+  }
+  if (mode < FAST_DTOA_SHORTEST || mode > FAST_DTOA_PRECISION) {
+    return false;
+  }
 
   bool result = false;
   int decimal_exponent = 0;
@@ -656,8 +674,32 @@ bool FastDtoa(double v,
       DOUBLE_CONVERSION_UNREACHABLE();
   }
   if (result) {
+    // Ensure the length is within valid range
+    if (*length < 0 || *length >= buffer.length()) {
+      *length = 0;
+      return false;
+    }
+    // Ensure decimal_point is within valid range
     *decimal_point = *length + decimal_exponent;
-    buffer[*length] = '\0';
+    if (*decimal_point < -kMaxExponent || *decimal_point > kMaxExponent) {
+      *length = 0;
+      return false;
+    }
+    // Ensure the buffer is properly null-terminated
+    if (*length < buffer.length()) {
+      buffer[*length] = '\0';
+    } else {
+      // Buffer is too small, truncate and terminate
+      *length = buffer.length() - 1;
+      buffer[*length] = '\0';
+    }
+  } else {
+    // If failed, ensure output parameters are set to safe values
+    *length = 0;
+    *decimal_point = 0;
+    if (buffer.length() > 0) {
+      buffer[0] = '\0';
+    }
   }
   return result;
 }
