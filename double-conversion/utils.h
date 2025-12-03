@@ -323,9 +323,11 @@ class StringBuilder {
   }
 
   // Add an entire string to the builder. Uses strlen() internally to
-  // compute the length of the input string.
+  // compute the length of the input string. If s is NULL, nothing is added.
   void AddString(const char* s) {
-    AddSubstring(s, StrLength(s));
+    if (s != NULL) {
+      AddSubstring(s, StrLength(s));
+    }
   }
 
   // Add the first 'n' characters of the given string 's' to the

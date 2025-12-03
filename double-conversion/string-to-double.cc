@@ -379,24 +379,30 @@ static double RadixStringToIeee(Iterator* current,
   if (parse_as_hex_float) {
     DOUBLE_CONVERSION_ASSERT(**current == 'p' || **current == 'P');
     Advance(current, separator, radix, end);
-    DOUBLE_CONVERSION_ASSERT(*current != end);
+    if (*current == end) return junk_string_value;
     bool is_negative = false;
     if (**current == '+') {
       Advance(current, separator, radix, end);
-      DOUBLE_CONVERSION_ASSERT(*current != end);
+      if (*current == end) return junk_string_value;
     } else if (**current == '-') {
       is_negative = true;
       Advance(current, separator, radix, end);
-      DOUBLE_CONVERSION_ASSERT(*current != end);
+      if (*current == end) return junk_string_value;
     }
+    bool has_exponent_digits = false;
     int written_exponent = 0;
     while (IsDecimalDigitForRadix(**current, 10)) {
+      has_exponent_digits = true;
       // No need to read exponents if they are too big. That could potentially overflow
       // the `written_exponent` variable.
       if (abs(written_exponent) <= 100 * Double::kMaxExponent) {
         written_exponent = 10 * written_exponent + **current - '0';
       }
       if (Advance(current, separator, radix, end)) break;
+    }
+    // Check for malformed exponent part (e.g., "0x123p")
+    if (!has_exponent_digits) {
+      return junk_string_value;
     }
     if (is_negative) written_exponent = -written_exponent;
     exponent += written_exponent;
